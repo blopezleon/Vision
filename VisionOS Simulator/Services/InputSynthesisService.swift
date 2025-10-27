@@ -125,7 +125,11 @@ class InputSynthesisService: ObservableObject {
         
         // Handle scroll gesture
         if handState.isScrolling && !handState.isPinching {
-            performScrollGesture(handPosition: handState.position)
+            // Calculate scroll delta based on hand movement
+            let scrollDelta = calculateScrollDelta(from: handState.position)
+            if abs(scrollDelta) > 0.1 { // 0.1 is an example threshold
+                performScrollGesture(verticalDelta: scrollDelta)
+            }
         }
     }
     
@@ -174,16 +178,15 @@ class InputSynthesisService: ObservableObject {
         isMousePressed = false
     }
     
-    private func performScrollGesture(handPosition: CGPoint) {
-        // Calculate scroll direction based on hand movement
-        // This is a simplified implementation
-        let scrollDelta = Int32(5 * scrollSensitivity) // Scroll amount
+    private func performScrollGesture(verticalDelta: CGFloat) {
+        // Use the vertical delta from hand movement to control scroll
+        let scrollAmount = Int32(-verticalDelta * CGFloat(scrollSensitivity)) // Invert delta for natural scrolling
         
         let scrollEvent = CGEvent(
             scrollWheelEvent2Source: nil,
             units: .pixel,
             wheelCount: 1,
-            wheel1: scrollDelta,
+            wheel1: scrollAmount,
             wheel2: 0,
             wheel3: 0
         )
@@ -218,6 +221,17 @@ class InputSynthesisService: ObservableObject {
         // Request accessibility permission
         let options = [kAXTrustedCheckOptionPrompt.takeRetainedValue(): true]
         AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+    
+    private func calculateScrollDelta(from handPosition: CGPoint) -> CGFloat {
+        // Calculate scroll delta based on hand movement
+        // This is a simplified implementation - in a real app you'd track hand movement history
+        guard let lastPosition = lastMousePosition else {
+            return 0.0
+        }
+        
+        let deltaY = handPosition.y - lastPosition.y
+        return deltaY
     }
     
     private func distance(from point1: CGPoint, to point2: CGPoint) -> Float {
