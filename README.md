@@ -2,6 +2,17 @@
 
 A native macOS application that translates real-world hand gestures and eye gaze, captured by the MacBook's camera, into standard system inputs (mouse movement, clicks, scrolling) to emulate the intuitive Gaze-and-Pinch control scheme of Apple Vision Pro.
 
+## What This Project Does
+
+This application brings Apple Vision Pro's revolutionary gaze-and-pinch interaction paradigm to macOS, allowing you to control your Mac using only your eyes and hands - no mouse or trackpad required. By leveraging the built-in FaceTime camera and advanced computer vision algorithms, the app tracks your eye movements to position the cursor and recognizes hand gestures for clicking, dragging, and scrolling.
+
+### Core Functionality
+
+- **Eye-Controlled Cursor**: Look anywhere on your screen and the cursor follows your gaze
+- **Gesture-Based Interaction**: Pinch your fingers to click, hold to drag, move your hand to scroll
+- **Real-Time Processing**: Low-latency tracking with smooth cursor movement
+- **Accessibility Integration**: Works with any application that accepts standard mouse input
+
 ## Features
 
 - **Gaze Tracking**: Real-time eye tracking using Vision Framework to control cursor position
@@ -79,6 +90,64 @@ Once calibrated:
 - **Tap vs Drag**: Duration-based classification (short pinch = tap, long pinch = drag)
 - **Scroll Detection**: Hand movement without pinch gesture
 
+## How It Works - Detailed Technical Flow
+
+### 1. Video Capture Pipeline
+```
+FaceTime Camera → AVCaptureSession → Video Frames → Vision Framework Processing
+```
+
+The app continuously captures video from your MacBook's FaceTime camera at high resolution, processing frames through Apple's Vision Framework for real-time analysis.
+
+### 2. Eye Tracking Process
+```
+Face Detection → Eye Landmark Extraction → Pupil Center Calculation → Gaze Direction Estimation → Screen Coordinate Mapping
+```
+
+**Step-by-step breakdown:**
+1. **Face Detection**: Vision Framework identifies your face in the video frame
+2. **Eye Landmark Extraction**: Detects detailed eye contours, eyelids, and pupil positions
+3. **Pupil Center Calculation**: Calculates the precise center of each pupil
+4. **Gaze Direction**: Estimates where you're looking based on pupil position relative to eye landmarks
+5. **Coordinate Mapping**: Converts normalized gaze coordinates to actual screen pixel coordinates
+
+### 3. Hand Gesture Recognition
+```
+Hand Detection → Key Point Extraction → Gesture Classification → Action Mapping
+```
+
+**Detailed process:**
+1. **Hand Detection**: Identifies hand presence and extracts skeletal key points
+2. **Key Point Tracking**: Monitors wrist, index finger tip, and thumb tip positions
+3. **Distance Calculation**: Measures distance between index finger and thumb
+4. **Gesture Classification**:
+   - **Pinch**: Distance < 3cm (normalized)
+   - **Tap**: Pinch duration < 0.3 seconds
+   - **Drag**: Pinch duration ≥ 0.3 seconds
+   - **Scroll**: Hand movement without pinch gesture
+
+### 4. Input Synthesis
+```
+Tracking Data → Smoothing Algorithms → CGEvent Generation → System Input
+```
+
+**Processing pipeline:**
+1. **Data Smoothing**: Applies weighted averaging to reduce jitter
+2. **Threshold Filtering**: Removes movements below minimum thresholds
+3. **Event Generation**: Creates native macOS mouse events using Core Graphics
+4. **System Integration**: Posts events to the system event queue
+
+### 5. Calibration Mathematics
+
+The calibration system uses a 2D affine transformation matrix to map gaze coordinates to screen coordinates:
+
+```
+Screen_X = a × Gaze_X + b × Gaze_Y + c
+Screen_Y = d × Gaze_X + e × Gaze_Y + f
+```
+
+Where the coefficients (a, b, c, d, e, f) are calculated using least squares regression from the 5-point calibration data.
+
 ## Calibration System
 
 The calibration system uses a 5-point calibration process:
@@ -91,14 +160,70 @@ The calibration system uses a 5-point calibration process:
 
 This creates a mapping matrix that accounts for individual differences in eye movement patterns and head position.
 
-## Visual Feedback
+## User Experience & Interaction Patterns
 
-The reticle provides real-time feedback:
+### Visual Feedback System
 
-- **Blue**: Ready state (tracking active, no gesture)
-- **Green**: Click detected (short pinch)
-- **Red**: Drag state (long pinch)
-- **Gray**: Not tracking or low confidence
+The reticle provides real-time feedback about system state:
+
+- **Blue**: Ready state (tracking active, no gesture) - Look around to move cursor
+- **Green**: Click detected (short pinch) - Quick pinch gesture registered
+- **Red**: Drag state (long pinch) - Hold pinch for dragging operations
+- **Gray**: Not tracking or low confidence - System needs better visibility
+
+### Interaction Workflow
+
+1. **Initialization**: Start tracking → Calibrate → Enable input synthesis
+2. **Daily Use**: Look at target → Pinch to click → Move hand to scroll
+3. **Advanced Operations**: 
+   - **Text Selection**: Look at start → Pinch and hold → Look at end → Release
+   - **Window Management**: Look at window → Pinch and hold → Look at destination
+   - **Scrolling**: Look at scrollable area → Move hand vertically
+
+### Learning Curve
+
+- **Immediate**: Basic cursor movement works right away
+- **5 minutes**: Comfortable with clicking and basic navigation
+- **15 minutes**: Proficient with dragging and scrolling
+- **30 minutes**: Natural interaction patterns established
+
+## Technical Challenges & Solutions
+
+### Challenge 1: Eye Tracking Accuracy
+**Problem**: Eye tracking can be noisy and inaccurate, especially with varying lighting conditions.
+
+**Solutions**:
+- **Multi-point Calibration**: 5-point calibration system accounts for individual differences
+- **Smoothing Algorithms**: Weighted averaging reduces jitter and improves stability
+- **Confidence Filtering**: Only processes high-confidence detections (>30% threshold)
+- **Eye Aspect Ratio**: Monitors eye openness to ensure reliable tracking
+
+### Challenge 2: Gesture Recognition Reliability
+**Problem**: Hand gestures need to be distinguished from natural hand movements.
+
+**Solutions**:
+- **Distance Thresholds**: Precise pinch detection using normalized distance measurements
+- **Duration Classification**: Time-based distinction between taps and drags
+- **Movement Filtering**: Minimum movement thresholds prevent accidental scrolling
+- **State Tracking**: Maintains gesture state across frames for consistency
+
+### Challenge 3: System Integration
+**Problem**: Converting tracking data into reliable system input events.
+
+**Solutions**:
+- **Accessibility Framework**: Uses AXIsProcessTrusted for proper system integration
+- **CGEvent Generation**: Creates native macOS mouse events for universal compatibility
+- **Coordinate Transformation**: Accurate mapping from camera space to screen space
+- **Event Timing**: Proper delays and timing for natural interaction feel
+
+### Challenge 4: Performance Optimization
+**Problem**: Real-time computer vision processing can be computationally expensive.
+
+**Solutions**:
+- **Frame Skipping**: Processes every 2nd frame to maintain 30fps performance
+- **Efficient Algorithms**: Optimized coordinate calculations and transformations
+- **Background Processing**: Vision processing on dedicated background queue
+- **Memory Management**: Proper cleanup and resource management
 
 ## Performance Considerations
 
@@ -165,14 +290,37 @@ VisionOS Simulator/
 - **SwiftUI**: User interface
 - **Combine**: Reactive programming and state management
 
+## Project Significance
+
+### Accessibility Impact
+This project demonstrates how modern computer vision can create powerful accessibility tools, potentially helping users with motor disabilities interact with their computers using only their eyes and minimal hand movements.
+
+### Technology Demonstration
+The project showcases the capabilities of Apple's Vision Framework and demonstrates how to integrate computer vision with system-level input synthesis, serving as a reference implementation for similar applications.
+
+### Research Applications
+The codebase provides a foundation for research in:
+- Human-computer interaction
+- Eye tracking algorithms
+- Gesture recognition systems
+- Accessibility technology development
+
 ## Future Enhancements
 
+### Short-term Improvements
 - Support for multiple monitor setups
 - Customizable gesture mappings
 - Advanced calibration algorithms
 - Performance optimization for older hardware
+
+### Long-term Vision
 - Integration with accessibility features
 - Support for additional gesture types
+- Machine learning-based gesture recognition
+- Integration with other Apple frameworks (ARKit, Core ML)
+- Cross-platform compatibility (iOS, iPadOS)
+- Voice command integration
+- Custom gesture creation tools
 
 ## License
 
